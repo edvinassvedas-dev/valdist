@@ -1,6 +1,12 @@
 # Changelog
 
-Test suite: 777 -> 845
+Test suite: 845 -> 857
+
+## 2026-12-12
+
+### Added
+
+- Viewer event-wiring tests: clicks, typing and late `/api/model` answers dispatched at the real page in jsdom, each case also run against its own planted defect. Planting the 2026-07-25 stacked-listener bug sends 48 requests from one tab click; test-only dependency, pinned in `tests/js/`.
 
 ## 2026-10-31
 

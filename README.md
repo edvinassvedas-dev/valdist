@@ -37,13 +37,15 @@ exploring the results.
 ```bash
 pip install -e .          # core: numpy, scipy, pydantic, typer, PyYAML
 pip install -e ".[plot]"  # adds matplotlib, only for `valdist plot`
-pytest -q                 # 845 tests, all green
+npm ci --prefix tests/js  # jsdom, test-only: the viewer has no build step
+pytest -q                 # 857 tests, all green
 ```
 
 `uv sync --locked --extra dev` installs the exact versions CI tests, from `uv.lock`.
 
-Tests need **node** on `PATH`: the viewer's render functions run against
-`gui/index.html` itself.
+Tests need **node** on `PATH` and jsdom in `tests/js/`: the viewer's render
+functions run against `gui/index.html` itself, and its event wiring is
+dispatched against the page in jsdom. Both fail rather than skip when missing.
 
 ## Quickstart
 

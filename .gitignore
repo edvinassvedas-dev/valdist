@@ -46,6 +46,8 @@ secrets.*
 
 /prices/prices.json
 
+node_modules/
+
 /comms/
 
 /notes/
