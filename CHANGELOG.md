@@ -1,12 +1,13 @@
 # Changelog
 
-Test suite: 845 -> 857
+Test suite: 845 -> 865
 
 ## 2026-12-12
 
 ### Added
 
-- Viewer event-wiring tests: clicks, typing and late `/api/model` answers dispatched at the real page in jsdom, each case also run against its own planted defect. Planting the 2026-07-25 stacked-listener bug sends 48 requests from one tab click; test-only dependency, pinned in `tests/js/`.
+- The viewer now works from the keyboard. Tab moves between tabs and rows, and Enter or Space opens them.
+- Tests now click and type on the viewer page in jsdom, which is test-only and pinned in `tests/js/`.
 
 ## 2026-10-31
 

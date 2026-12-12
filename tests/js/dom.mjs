@@ -53,6 +53,9 @@ const settle = async () => {
   for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0));
 };
 const count = key => requests.filter(k => k === key).length;
+const press = (el, key) =>
+  el.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+const describe = el => el?.dataset?.tab ?? el?.dataset?.name ?? el?.dataset?.open ?? (el?.id || el?.tagName);
 const open = async name => { $(`#list .item[data-name="${name}"]`).click(); await settle(); };
 const tabTo = async t => { $(`.tab[data-tab="${t}"]`).click(); await settle(); };
 
@@ -119,6 +122,63 @@ const scenarios = {
       ok: rebuilt && now.value === b && !button.disabled,
       detail: `select rebuilt ${rebuilt}, value ${JSON.stringify(now.value)}, Compare ${button.disabled ? "disabled" : "enabled"}`,
     };
+  },
+
+  async keyTab() {
+    await open(a);
+    const tab = $('.tab[data-tab="spec"]');
+    tab.focus();
+    press(tab, "Enter");
+    await settle();
+    const now = $('.tab[data-tab="spec"]');
+    const opened = now.classList.contains("active") && now.getAttribute("aria-selected") === "true";
+    const focused = document.activeElement === now;
+    return {
+      ok: opened && focused,
+      detail: `Enter on the spec tab: ${opened ? "opened" : "not opened"}, focus on ${describe(document.activeElement)}`,
+    };
+  },
+
+  async keyItem() {
+    const row = $(`#list .item[data-name="${b}"]`);
+    row.focus();
+    const scrolls = press(row, " ");
+    await settle();
+    const opened = count(`/api/analysis?${b}`) === 1;
+    const focused = document.activeElement === $(`#list .item[data-name="${b}"]`);
+    return {
+      ok: opened && focused && !scrolls,
+      detail: `Space on ${b}'s row: ${opened ? "opened" : "not opened"}, focus on ${
+        describe(document.activeElement)}, page scroll ${scrolls ? "not prevented" : "prevented"}`,
+    };
+  },
+
+  async keyPortfolio() {
+    const all = $("#list .item[data-portfolio]");
+    all.focus();
+    press(all, "Enter");
+    await settle();
+    const row = $(`.pf-row[data-open="${b}"]`);
+    if (!row) return { ok: false, detail: "Enter on All analyses did not open the table" };
+    row.focus();
+    const focusable = document.activeElement === row;
+    press(row, "Enter");
+    await settle();
+    const opened = count(`/api/analysis?${b}`) === 1;
+    return {
+      ok: focusable && opened,
+      detail: `portfolio row ${focusable ? "focusable" : "not focusable"}, Enter ${opened ? "opened" : "did not open"} ${b}`,
+    };
+  },
+
+  async keyCheckbox() {
+    const box = $(`#list .item[data-name="${b}"] .pick`);
+    box.focus();
+    press(box, " ");
+    press(box, "Enter");
+    await settle();
+    const n = count(`/api/analysis?${b}`);
+    return { ok: n === 0, detail: `Space and Enter on ${b}'s checkbox sent ${n} analysis requests` };
   },
 };
 

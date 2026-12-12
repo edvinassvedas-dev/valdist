@@ -48,6 +48,23 @@ PLANTED = {
         '${compareWith === n ? " selected" : ""}',
         "",
     ),
+    "keyTab": (
+        "  if (!el.isConnected) [...document.querySelectorAll(KEYED)]"
+        ".find(x => twinKey(x) === k)?.focus();\n",
+        "",
+    ),
+    "keyItem": (
+        "  if (!el.matches(KEYED)) return;\n  e.preventDefault();\n",
+        "  if (!el.matches(KEYED)) return;\n",
+    ),
+    "keyPortfolio": (
+        'const KEYED = ".tab, .item, .pf-row";',
+        'const KEYED = ".tab, .item";',
+    ),
+    "keyCheckbox": (
+        "  const el = e.target;\n  if (!el.matches(KEYED)) return;\n",
+        "  const el = e.target.closest(KEYED);\n  if (!el) return;\n",
+    ),
 }
 
 
@@ -65,6 +82,7 @@ def _node() -> str:
 def payloads(tmp_path_factory) -> pathlib.Path:
     from gui.server import (
         do_model,
+        do_portfolio,
         do_validate,
         list_analyses,
         quote_freshness,
@@ -74,7 +92,11 @@ def payloads(tmp_path_factory) -> pathlib.Path:
     analyses = list_analyses()
     assert len(analyses) >= 2, "the race cases need two analyses to switch between"
     a, b = analyses[0]["name"], analyses[1]["name"]
-    table = {"/api/analyses": {"analyses": analyses, "quotes": quote_freshness()}}
+    table = {
+        "/api/analyses": {"analyses": analyses, "quotes": quote_freshness()},
+        # Run, not cache-only: only a row that ran is drawn as a clickable .pf-row.
+        "/api/portfolio": do_portfolio(run=True, names=[a, b]),
+    }
     for name in (a, b):
         table[f"/api/analysis?{name}"] = read_analysis(name)
         table[f"/api/model?{name}"] = do_model(name)
