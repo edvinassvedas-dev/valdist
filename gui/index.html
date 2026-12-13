@@ -455,8 +455,6 @@
   .pf-suggest-none b { color: var(--fg); font-family: var(--mono); font-weight: 500;
                        word-break: break-all; }
   .pf-row { cursor: pointer; }
-  .tab:focus-visible, .item:focus-visible, .pf-row:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: -2px; }
   .pf-row:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
   .pf-bar { position: relative; height: 9px; border-radius: 5px;
             background: color-mix(in srgb, var(--viz-pos) 16%, transparent); min-width: 70px; }
@@ -632,8 +630,7 @@ function renderList(analyses, query, selected, grouped) {
   const cls = key => `item${key === selected ? " active" : ""}`;
   const row = a => {
     const age = ageInfo(a.age_days);
-    return `<div class="${cls(a.name)}" data-name="${esc(a.name)}" tabindex="0"${
-      a.name === selected ? ` aria-current="true"` : ""}>${esc(a.name)}${
+    return `<div class="${cls(a.name)}" data-name="${esc(a.name)}">${esc(a.name)}${
       age ? `<span class="age${age.stale ? " stale" : ""}">${age.text}</span>` : ""}<input
       type="checkbox" class="pick" data-pick="${esc(a.name)}"${
       pfPicked.has(a.name) ? " checked" : ""} title="Select for Run selected"></div>`;
@@ -664,8 +661,7 @@ function renderList(analyses, query, selected, grouped) {
   };
 
   return [
-    `<div class="${cls(PORTFOLIO)}" data-portfolio="1" tabindex="0"${
-      selected === PORTFOLIO ? ` aria-current="true"` : ""}>All analyses</div>`,
+    `<div class="${cls(PORTFOLIO)}" data-portfolio="1">All analyses</div>`,
     // Inside the list, so the delegated listener on #list already handles it.
     `<div class="list-tools"><button data-group="1" class="${
       grouped ? "on" : ""}">Group by ticker</button></div>`,
@@ -708,27 +704,12 @@ async function boot() {
     if (el && el.dataset.name) select(el.dataset.name);
   });
   wireMain();
-  document.addEventListener("keydown", activateOnKey);
   const wanted = decodeURIComponent(location.hash.slice(1));
   if (wanted && analyses.some(a => a.name === wanted)) select(wanted);
   window.addEventListener("hashchange", () => {
     const n = decodeURIComponent(location.hash.slice(1));
     if (n && n !== current && analyses.some(a => a.name === n)) select(n);
   });
-}
-
-// A click rebuilds what was pressed, so focus moves to its rebuilt twin.
-const KEYED = ".tab, .item, .pf-row";
-const twinKey = el => [el.dataset.tab, el.dataset.name, el.dataset.portfolio, el.dataset.open].join("|");
-
-function activateOnKey(e) {
-  if (e.key !== "Enter" && e.key !== " ") return;
-  const el = e.target;
-  if (!el.matches(KEYED)) return;
-  e.preventDefault();
-  const k = twinKey(el);
-  el.click();
-  if (!el.isConnected) [...document.querySelectorAll(KEYED)].find(x => twinKey(x) === k)?.focus();
 }
 
 // A second implementation of the server's `_ticker_of`: it decides whether the
@@ -823,10 +804,9 @@ function render() {
       <button data-act="compare"${busy || !compareWith ? " disabled" : ""}>${
         busy === "compare" ? "Running…" : "Compare"}</button>
     </div>
-    <div class="tabs" role="tablist">
+    <div class="tabs">
       ${["report", "spec", "model", "results"].map(t =>
-        `<div class="tab ${t === tab ? "active" : ""}" data-tab="${t}" role="tab" tabindex="0"
-          aria-selected="${t === tab}">${t}</div>`).join("")}
+        `<div class="tab ${t === tab ? "active" : ""}" data-tab="${t}">${t}</div>`).join("")}
     </div>
     <div id="body"></div>
     <footer>Read-only. Nothing here edits a spec or writes back to disk.</footer>`;
@@ -1578,7 +1558,7 @@ function renderPortfolio(rows) {
       if (r.warnings > declared) flags.push(
         `<span class="badge warn">${r.warnings - declared} more warning(s)</span>`);
       if (repriced && !r.repriced) flags.push(`<span class="badge">no quote</span>`);
-      return `<tr class="pf-row" data-open="${esc(r.name)}" tabindex="0">
+      return `<tr class="pf-row" data-open="${esc(r.name)}">
         <td>${esc(r.name)}</td>
         <td class="num ${age?.stale ? "down" : "tag"}" title="analysed ${esc(r.as_of || "?")}">${
           age ? age.text : "-"}${age?.stale ? " stale" : ""}</td>

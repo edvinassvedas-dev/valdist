@@ -38,7 +38,7 @@ exploring the results.
 pip install -e .          # core: numpy, scipy, pydantic, typer, PyYAML
 pip install -e ".[plot]"  # adds matplotlib, only for `valdist plot`
 npm ci --prefix tests/js  # jsdom, test-only: the viewer has no build step
-pytest -q                 # 865 tests, all green
+pytest -q                 # 857 tests, all green
 ```
 
 `uv sync --locked --extra dev` installs the exact versions CI tests, from `uv.lock`.
