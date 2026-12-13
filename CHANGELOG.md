@@ -1,6 +1,10 @@
 # Changelog
 
-Test suite: 845 -> 857
+## 2026-12-13
+
+### Removed
+
+- The changelog no longer states the test count. The README still does, and the test suite still checks it.
 
 ## 2026-12-12
 
