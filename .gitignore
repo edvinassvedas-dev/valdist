@@ -53,6 +53,8 @@ node_modules/
 /notes/
 /raw/
 
+/_local/
+
 /*.png
 /*.svg
 /*.pdf
