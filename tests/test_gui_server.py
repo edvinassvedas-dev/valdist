@@ -533,10 +533,8 @@ def test_an_impossible_date_reaches_every_view(tmp_path, monkeypatch) -> None:
 # margin of safety is a question about the downside, and a name can look healthy
 # on its median while carrying a severe bad case.
 #
-# The cost of the omission is that switching anchors would otherwise mean
-# re-running: the ladder is the most expensive view in the viewer at one full
-# model run per rung (~850ms x 7), so a re-anchor that re-ran would take six
-# seconds to change one column. All three come back with the same run.
+# Without them, switching anchors would mean another model run to change one
+# column. All three come back with the same run.
 #
 # Nothing here can test the rendering - no headless browser is wired up -
 # so these pin the payload the renderer reads, which is the half that can be.
@@ -565,7 +563,7 @@ def test_every_rung_carries_all_three_margin_of_safety_anchors(ladder) -> None:
         assert not missing, (
             f"rung {row['price']} is missing {missing} - the viewer cannot offer "
             "an anchor the endpoint does not send, and re-running to get it "
-            "would cost a full model run per rung"
+            "would cost a full model run"
         )
         assert row["mos_p10"] <= row["mos_p50"] <= row["mos_p90"], (
             f"margins out of order at {row['price']}: value quantiles are "
@@ -590,6 +588,37 @@ def test_margin_of_safety_falls_as_the_rung_price_rises(ladder) -> None:
     for key in ("mos_p10", "mos_p50", "mos_p90"):
         series = [r[key] for r in rows]
         assert series == sorted(series, reverse=True), f"{key} is not monotone: {series}"
+
+
+def test_the_ladder_runs_the_model_once_and_matches_a_run_per_rung(monkeypatch) -> None:
+    from conftest import FIXTURE_CORPUS
+
+    import gui.server as gs
+    from valdist.core.model import Model
+
+    name = "2026-04-20-FLOORCO"
+    calls = []
+    real_run = Model.run
+
+    def counting_run(self, *args, **kwargs):
+        calls.append(kwargs)
+        return real_run(self, *args, **kwargs)
+
+    monkeypatch.setattr(gs, "ANALYSES_DIR", FIXTURE_CORPUS)
+    monkeypatch.setattr(gs, "LADDER_STEPS", (0.8, 1.0, 1.2))
+    monkeypatch.setattr(Model, "run", counting_run)
+    rows = gs.do_ladder(name)["ladder"]
+    assert len(calls) == 1
+
+    spec, model = gs._load_and_hydrate(name)
+    assert len(rows) == 3
+    for row in rows:
+        direct = real_run(model, n=spec.n, price=row["price"], seed=spec.seed, nu=spec.nu)
+        mos = direct.margin_of_safety(gs.ANCHOR_QS)
+        assert row["p_undervalued"] == direct.p_undervalued
+        assert [row[k] for k in ("mos_p10", "mos_p25", "mos_p50", "mos_p90")] == [
+            mos[q] for q in (0.1, 0.25, 0.5, 0.9)
+        ]
 
 
 # --------------------------------------------------------------------------- #

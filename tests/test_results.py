@@ -37,6 +37,24 @@ def test_need_price_raises_on_margin_of_safety_without_price() -> None:
         result.margin_of_safety()
 
 
+def test_at_price_matches_a_fresh_run_at_that_price() -> None:
+    result = _priced_result(price=10.0)
+    before = result.p_undervalued  # cached on the original, must not carry over
+    moved = result.at_price(11.0)
+    fresh = _priced_result(price=11.0)
+
+    assert moved.summary() == fresh.summary()
+    assert moved.p_undervalued != before
+    assert (result.price, result.p_undervalued) == (10.0, before)
+    assert (moved.seed, moved.sampling, moved.nu) == (result.seed, result.sampling, result.nu)
+
+
+def test_at_price_keeps_the_diagnostics() -> None:
+    result = _priced_result(price=10.0)
+    result.diagnostics["flag"] = 3
+    assert result.at_price(11.0).diagnostics == {"flag": 3}
+
+
 def test_value_quantiles_default_qs() -> None:
     result = _priced_result(price=10.0)
     vq = result.value_quantiles()

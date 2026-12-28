@@ -265,10 +265,12 @@ def do_ladder(name: str, price: float | None = None) -> dict:
     spec, model = _load_and_hydrate(name)
     centre = spec.price if price is None else price
 
+    result = model.run(n=spec.n, price=centre, seed=spec.seed, nu=spec.nu)
+
     rungs = sorted({round(centre * f, 2) for f in LADDER_STEPS})
     rows = []
     for p in rungs:
-        r = model.run(n=spec.n, price=p, seed=spec.seed, nu=spec.nu)
+        r = result.at_price(p)
         mos = r.margin_of_safety(ANCHOR_QS)
         rows.append(
             {

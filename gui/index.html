@@ -1054,7 +1054,6 @@ async function act(kind) {
   busy = kind;
   tab = "results";
   cache.results = `<p class="tagline">Running ${esc(kind)}…${
-    kind === "ladder" ? " One model run per rung, so this takes a few seconds." :
     kind === "convergence" ? " Re-running at double the draws, so this takes a moment." : ""}</p>`;
   render();
   // The effective price, not the typed one: an untouched field means the current

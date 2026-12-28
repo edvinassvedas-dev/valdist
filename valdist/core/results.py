@@ -65,6 +65,19 @@ class Result:
         mos = self.value / self.price - 1.0
         return {q: float(np.quantile(mos, q)) for q in qs}
 
+    def at_price(self, price: float) -> Result:
+        """The same draws judged against another price, without re-running the model."""
+        return Result(
+            self.model,
+            self.X,
+            self.value,
+            price=price,
+            seed=self.seed,
+            sampling=self.sampling,
+            nu=self.nu,
+            diagnostics=self.diagnostics,
+        )
+
     # --- honesty about uncertainty -------------------------------------------
 
     def diagnostic_rate(self, name: str) -> float:
