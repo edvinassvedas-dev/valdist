@@ -327,3 +327,60 @@ def test_report_json_carries_warnings_and_diagnostics_keys() -> None:
     payload = json.loads(report.to_json(result))
     assert payload["warnings"] == []
     assert payload["diagnostics"] == {}
+
+
+# --------------------------------------------------------------------------- #
+# a spec that cannot be loaded at all
+# --------------------------------------------------------------------------- #
+
+
+def _missing_price() -> str:
+    text = VICI_SPEC_PATH.read_text(encoding="utf-8")
+    return "\n".join(line for line in text.splitlines() if not line.startswith("price:"))
+
+
+UNLOADABLE = {
+    "bad_yaml": ("s.yaml", "name: [1\n", "line 1"),
+    "bad_json": ("s.json", '{"name": ', "line 1"),
+    "empty": ("s.yaml", "", "valid dictionary"),
+    "missing_field": ("s.yaml", _missing_price(), "price: Field required"),
+    "wrong_extension": ("s.txt", "name: x\n", "unsupported spec extension"),
+    "no_file": ("s.yaml", None, "No such file"),
+}
+
+
+@pytest.mark.parametrize("case", UNLOADABLE)
+@pytest.mark.parametrize("command", ["run", "solve", "validate", "worlds", "plot"])
+def test_unloadable_spec_exits_cleanly(tmp_path: Path, command: str, case: str) -> None:
+    if command == "plot":
+        pytest.importorskip("matplotlib")
+    filename, text, expected = UNLOADABLE[case]
+    path = tmp_path / filename
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    extra = ["--out", str(tmp_path / "chart.png")] if command == "plot" else []
+
+    result = runner.invoke(app, [command, str(path), *extra])
+
+    # An uncaught error also exits 1 here, so the type is what tells them apart.
+    assert isinstance(result.exception, SystemExit), repr(result.exception)
+    assert result.exit_code == 1
+    assert str(path) in result.stderr
+    assert expected in result.stderr
+    assert result.stdout == ""
+
+
+def test_every_schema_error_is_listed_with_its_location(tmp_path: Path) -> None:
+    text = _missing_price().replace("family: normal", "family: gaussian", 1)
+    text = text.replace("seed: 0", "seed: soon")
+    path = tmp_path / "s.yaml"
+    path.write_text(text, encoding="utf-8")
+
+    result = runner.invoke(app, ["validate", str(path)])
+
+    assert "3 error(s)" in result.stderr
+    assert "price: Field required" in result.stderr
+    assert ".marginal.family: " in result.stderr
+    assert "got 'gaussian'" in result.stderr
+    assert "got 'soon'" in result.stderr
+    assert "errors.pydantic.dev" not in result.stderr

@@ -29,14 +29,46 @@ def _checked_price(price: float | None) -> None:
         raise typer.Exit(code=1)
 
 
+def _schema_error_line(error) -> str:
+    where = ".".join(str(part) for part in error["loc"])
+    line = f"{where}: {error['msg']}" if where else error["msg"]
+    value = error["input"]
+    return f"{line}, got {value!r}" if isinstance(value, (str, int, float)) else line
+
+
+def _load(spec_path: Path):
+    """Load a spec, or print why it cannot be loaded and exit 1."""
+    import pydantic
+    import yaml
+
+    from valdist.spec.loader import load_spec
+
+    try:
+        return load_spec(spec_path)
+    except pydantic.ValidationError as exc:
+        header = f"INVALID – '{spec_path}' has {exc.error_count()} error(s):"
+        lines = [_schema_error_line(e) for e in exc.errors()]
+    except OSError as exc:
+        header = f"Cannot read '{spec_path}':"
+        lines = [exc.strerror or str(exc)]
+    except (ValueError, yaml.YAMLError) as exc:
+        header = f"INVALID – '{spec_path}' could not be loaded:"
+        lines = str(exc).splitlines()
+
+    typer.echo(header, err=True)
+    for line in lines:
+        typer.echo(f"  {line}", err=True)
+    raise typer.Exit(code=1)
+
+
 def _load_and_hydrate(spec_path: Path):
     """Load a spec and build its Model, turning a rejected spec into a clean
     CLI failure (the digest on stderr, exit 1) rather than a raw traceback.
     """
-    from valdist.spec.loader import hydrate, load_spec
+    from valdist.spec.loader import hydrate
     from valdist.spec.validate import SpecError, check_marginal_fit
 
-    model_spec = load_spec(spec_path)
+    model_spec = _load(spec_path)
     try:
         model = hydrate(model_spec)
     except SpecError as exc:
@@ -140,11 +172,10 @@ def validate(
     spec: Path = typer.Argument(..., help="Path to YAML/JSON spec file."),
 ) -> None:
     """Validate a spec file and report all errors, plus non-fatal quality notices."""
-    from valdist.spec.loader import load_spec
     from valdist.spec.validate import check_marginal_fit
     from valdist.spec.validate import validate as _validate
 
-    model_spec = load_spec(spec)
+    model_spec = _load(spec)
     errors = _validate(model_spec)
     notices = check_marginal_fit(model_spec)
 
