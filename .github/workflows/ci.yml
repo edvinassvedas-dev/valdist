@@ -47,7 +47,9 @@ jobs:
         with:
           node-version: "24"
       - name: Vulnerability scan
-        run: uv audit --locked --preview-features audit-command
+        # Pillow (via matplotlib) crashes in ImageMath, which nothing here calls.
+        # This fails again once a fixed Pillow is out: upgrade it and drop the flag.
+        run: uv audit --locked --preview-features audit-command --ignore-until-fixed GHSA-rr9w-vmjp-9cg9
       - name: Vulnerability scan (jsdom)
         working-directory: tests/js
         run: npm audit
