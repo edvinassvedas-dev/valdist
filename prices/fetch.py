@@ -85,11 +85,14 @@ def load_symbols(root: pathlib.Path | None = None) -> tuple[dict[str, str], set[
             raise ValueError(f"{path}: override {key!r} has no symbol")
         # Same shape rule the tracked table was checked against: a value whose
         # base symbol doesn't match the key quotes a different company, cleanly.
+        # A folder that can't use its real ticker says so with `trades_as`.
+        ticker = entry.get("trades_as", key) if isinstance(entry, dict) else key
         base, _, suffix = symbol.rpartition(".")
-        if base != key or not suffix:
+        if not base or base != ticker or not suffix:
             raise ValueError(
                 f"{path}: override {key!r} -> {symbol!r} must be '<TICKER>.<EXCHANGE>' "
-                "with the ticker unchanged; a different base symbol is a different company"
+                "with the ticker unchanged, or matching 'trades_as' if the entry has one; "
+                "a different base symbol is a different company"
             )
         overrides[key] = symbol
 

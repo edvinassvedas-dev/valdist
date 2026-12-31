@@ -83,6 +83,23 @@ def test_an_override_whose_base_symbol_is_not_its_key_is_refused(tmp_path) -> No
         pf.load_symbols(tmp_path)
 
 
+def test_a_key_that_differs_from_the_traded_ticker_loads_when_declared(tmp_path) -> None:
+    entry = {"symbol": "WDG.PA", "trades_as": "WDG"}
+    _write(tmp_path, {"overrides": {"WIDGET": entry}, "us_listed": []})
+    assert pf.load_symbols(tmp_path)[0] == {"WIDGET": "WDG.PA"}
+
+
+@pytest.mark.parametrize(
+    ("symbol", "declared"),
+    [("WDG.PA", "OTHER"), ("WDG.PA", None), ("WIDGET.PA", "WDG"), (".PA", ""), ("WDG.", "WDG")],
+)
+def test_a_declared_ticker_must_match_the_symbol(tmp_path, symbol, declared) -> None:
+    entry = {"symbol": symbol, "trades_as": declared}
+    _write(tmp_path, {"overrides": {"WIDGET": entry}, "us_listed": []})
+    with pytest.raises(ValueError, match="different company"):
+        pf.load_symbols(tmp_path)
+
+
 def test_an_override_without_an_exchange_suffix_is_refused(tmp_path) -> None:
     _write(tmp_path, {"overrides": {"BBB": {"symbol": "BBB"}}})
     with pytest.raises(ValueError, match="TICKER.*EXCHANGE"):
