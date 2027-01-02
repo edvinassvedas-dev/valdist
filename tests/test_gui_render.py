@@ -84,6 +84,7 @@ const api = new Function(src + `
            // functions stay pure in this harness's sense: data in, HTML out.
            setView: (query, picked) => {
              pfQuery = query; pfPicked = new Set(picked); },
+           setMinP: v => { pfMinP = v; },
            setRunning: v => { pfRunning = v; },
            setFillError: v => { pfError = v; },
            __pfBatches: (names, size) => JSON.stringify(pfBatches(names, size)) };`)();
@@ -93,6 +94,7 @@ if (job.anchor) api.setAnchor(job.anchor);
 if (job.basis !== undefined) api.setBasis(job.basis, job.meta ?? null);
 if (job.analysis !== undefined) api.setAnalysis(job.analysis);
 if (job.view !== undefined) api.setView(...job.view);
+if (job.min_p !== undefined) api.setMinP(job.min_p);
 if (job.running !== undefined) api.setRunning(job.running);
 if (job.fill_error !== undefined) api.setFillError(job.fill_error);
 process.stdout.write(api[job.fn](...job.args));
@@ -145,6 +147,7 @@ def render(tmp_path_factory):
         meta=None,
         analysis=None,
         view=None,
+        min_p=None,
         running=None,
         fill_error=None,
     ) -> str:
@@ -157,6 +160,8 @@ def render(tmp_path_factory):
             payload["analysis"] = analysis
         if view is not None:
             payload["view"] = view
+        if min_p is not None:
+            payload["min_p"] = min_p
         if running is not None:
             payload["running"] = running
         if fill_error is not None:
@@ -1897,6 +1902,55 @@ def test_an_unfiltered_failures_banner_states_the_plain_count(render) -> None:
     flat = re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", html))
     assert "1 could not be run" in flat
     assert "1 of 1 could not be run" not in flat
+
+
+# --- the P(undervalued) slider ----------------------------------------------
+
+PF_P = [
+    _pf("2026-09-05-A31", p_undervalued=0.7499, mos_p10=0.50),
+    _pf("2026-07-28-A31", p_undervalued=0.75, mos_p10=-0.10),
+    _pf("2026-08-13-A07", p_undervalued=0.20, mos_p10=0.40),
+    _pf("2026-09-03-A50", p_undervalued=0.90, mos_p10=0.20),
+]
+
+
+def test_the_slider_keeps_rows_at_or_above_it_in_rank_order(render) -> None:
+    html = render("renderPortfolio", PF_P, basis=False, meta=PF_META, view=["", []], min_p=0.75)
+    assert _shown(html) == ["2026-09-03-A50", "2026-07-28-A31"]
+    assert _headline(html) == "2 of 4 analyses"
+
+
+def test_the_slider_and_the_chips_both_apply(render) -> None:
+    picked = ["2026-08-13-A07", "2026-09-03-A50"]
+    html = render("renderPortfolio", PF_P, basis=False, meta=PF_META, view=["", picked], min_p=0.75)
+    assert _shown(html) == ["2026-09-03-A50"]
+
+
+def test_the_slider_at_zero_hides_nothing(render) -> None:
+    html = render("renderPortfolio", PF_P, basis=False, meta=PF_META, view=["", []], min_p=0)
+    assert len(_shown(html)) == 4
+    assert _headline(html) == "4 analyses"
+
+
+def test_the_slider_does_not_hide_failed_or_unrun_specs(render) -> None:
+    rows = [
+        *PF_P,
+        {"name": "2026-08-01-A12", "status": "error", "error": "SpecError: bad"},
+        {"name": "2026-08-02-A12", "status": "not run"},
+    ]
+    html = render("renderPortfolio", rows, basis=False, meta=PF_META, view=["", []], min_p=0.75)
+    flat = re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", html))
+    assert " 1 could not be run" in flat
+    assert "of 1 could not be run" not in flat
+    assert "Run all (1)" in flat
+
+
+def test_a_slider_that_hides_every_row_says_so(render) -> None:
+    html = render("renderPortfolio", PF_P, basis=False, meta=PF_META, view=["", []], min_p=0.95)
+    assert _shown(html) == []
+    none = re.search(r'<div class="pf-none">(.*?)</div>', html, re.S)
+    assert none, "an empty table with no explanation"
+    assert "0.95" in none.group(1)
 
 
 # --- specs not run yet -------------------------------------------------------

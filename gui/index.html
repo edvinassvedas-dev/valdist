@@ -428,6 +428,10 @@
     color: var(--fg); font-family: var(--mono); font-size: 13px;
   }
   .pf-filter input:focus { outline: none; border-color: var(--accent); }
+  .pf-minp { display: flex; align-items: center; justify-content: center; gap: 10px;
+             margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+  .pf-minp input { width: min(260px, 50%); accent-color: var(--accent); }
+  .pf-minp output { min-width: 4ch; color: var(--fg); font-family: var(--mono); }
   .pf-sel { display: flex; align-items: center; justify-content: center; gap: 7px;
             flex-wrap: wrap; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
   .pf-sel button { padding: 4px 12px; font-size: 12.5px; }
@@ -511,6 +515,7 @@ const STALE_DAYS = 7;
 // `pfPicked` is the filter itself. Keyed by name, not row index: the table
 // re-sorts on every anchor change and a positional pick would drift.
 let pfQuery = "", pfPicked = new Set();
+let pfMinP = 0;
 
 //: How many names the box offers at once. A typeahead that lists all 83 is the
 //: list it exists to replace.
@@ -860,6 +865,9 @@ function wireMain() {
     // Repainting only the body below the input is what lets the caret survive the
     // keystroke that triggered it.
     if (e.target.id === "pf-filter") { pfQuery = e.target.value; paintPortfolioBody(); }
+    if (e.target.id === "pf-min-p") {
+      pfMinP = Number(e.target.value); paintMinP(); paintPortfolioBody();
+    }
   });
   // Enter in the price field runs, which is what typing a price implies.
   $("#main").addEventListener("keydown", e => {
@@ -952,11 +960,18 @@ async function fillPortfolio(gen, basis, names) {
   }
 }
 
-// The filter input lives in the shell, not the body: rewriting an input while it
-// has focus destroys the caret mid-word.
+function paintMinP() {
+  $("#pf-min-p-val").textContent = pfMinP > 0 ? pfMinP.toFixed(2) : "any";
+}
+
+// Both filter inputs live in the shell, not the body: rewriting an input while it
+// has focus destroys the caret mid-word, or drops the slider mid-drag.
 function paintPortfolio() {
   if (!portfolioRows) return;
   $("#main").innerHTML = `<h2>All analyses</h2>
+    <label class="pf-minp">P(undervalued) at least
+      <input id="pf-min-p" type="range" min="0" max="1" step="0.05">
+      <output id="pf-min-p-val"></output></label>
     <div class="pf-filter"><div class="pf-box"><input id="pf-filter" type="search"
       autocomplete="off" spellcheck="false"
       placeholder="Type a ticker or date, then click a name to add it">
@@ -966,6 +981,8 @@ function paintPortfolio() {
   // this is what the reader typed - a single `"` would close the attribute. A
   // property assignment has no parsing step to break out of.
   $("#pf-filter").value = pfQuery;
+  $("#pf-min-p").value = pfMinP;
+  paintMinP();
   paintPortfolioBody();
 }
 
@@ -1394,8 +1411,7 @@ function renderConvergence(d) {
     }).join("")}</tbody></table>`;
 }
 
-// The chips are the filter, and the only filter. No chips means the whole record;
-// one or more means exactly those.
+// No chips means the whole record; one or more means exactly those.
 function pfShown(rows) {
   return pfPicked.size ? rows.filter(r => pfPicked.has(r.name)) : rows;
 }
@@ -1446,10 +1462,11 @@ function renderPortfolio(rows) {
   const scope = pendingAll ? "Each spec run so far" : "Every saved spec";
   // `n of N` is what a filter earns, and only then: an undisclosed subset read
   // as the whole record is the README test-count failure in a rendered view.
-  const count = (n, all) => cut ? `${n} of ${all}` : `${n}`;
+  const count = (n, all, narrowed = cut) => narrowed ? `${n} of ${all}` : `${n}`;
   // The ranking follows the anchor: ranking on P(undervalued) while displaying a P10
   // margin would put the two most important columns in disagreement.
-  const ok = shown.filter(r => r.status === "ok")
+  const ran = shown.filter(r => r.status === "ok");
+  const ok = ran.filter(r => r.p_undervalued >= pfMinP)
                  .sort((a, b) => (b[key] ?? -Infinity) - (a[key] ?? -Infinity));
   const bad = shown.filter(r => r.status !== "ok" && r.status !== "not run");
 
@@ -1472,7 +1489,7 @@ function renderPortfolio(rows) {
         pickedPending})</button>
       <button data-pf-run="1">Run all (${pendingAll})</button></div>`;
   }
-  h += `<div class="banner ok"><b>${count(ok.length, okAll)} analyses</b>
+  h += `<div class="banner ok"><b>${count(ok.length, okAll, cut || pfMinP > 0)} analyses</b>
     ${repriced
       ? `${scope}, re-run at the latest quote - the price is current, the
          value view is not.`
@@ -1526,6 +1543,9 @@ function renderPortfolio(rows) {
   // same rule the sidebar's own filter follows.
   if (!shown.length) {
     h += `<div class="pf-none">Nothing to show. Add an analysis with the box above.</div>`;
+  } else if (ran.length && !ok.length) {
+    h += `<div class="pf-none">No analysis has P(undervalued) of at least
+      <b>${pfMinP.toFixed(2)}</b>. Move the slider left to see more.</div>`;
   }
 
   if (ok.length) h += `<div class="scroll"><table><thead><tr>

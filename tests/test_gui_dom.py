@@ -44,6 +44,10 @@ PLANTED = {
         'if (e.target.id === "price") priceOverride = e.target.value;',
         'if (e.target.id === "price") { priceOverride = e.target.value; render(); }',
     ),
+    "slider": (
+        "pfMinP = Number(e.target.value); paintMinP(); paintPortfolioBody();",
+        "pfMinP = Number(e.target.value); paintPortfolio();",
+    ),
     "compareSelect": (
         '${compareWith === n ? " selected" : ""}',
         "",
@@ -65,6 +69,7 @@ def _node() -> str:
 def payloads(tmp_path_factory) -> pathlib.Path:
     from gui.server import (
         do_model,
+        do_portfolio,
         do_validate,
         list_analyses,
         quote_freshness,
@@ -75,6 +80,7 @@ def payloads(tmp_path_factory) -> pathlib.Path:
     assert len(analyses) >= 2, "the race cases need two analyses to switch between"
     a, b = analyses[0]["name"], analyses[1]["name"]
     table = {"/api/analyses": {"analyses": analyses, "quotes": quote_freshness()}}
+    table["/api/portfolio"] = do_portfolio(names=[a, b])
     for name in (a, b):
         table[f"/api/analysis?{name}"] = read_analysis(name)
         table[f"/api/model?{name}"] = do_model(name)

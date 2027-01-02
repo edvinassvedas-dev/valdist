@@ -106,6 +106,28 @@ const scenarios = {
     return { ok: kept, detail: `focus after typing a price: ${document.activeElement?.id || document.activeElement?.tagName}` };
   },
 
+  async slider() {
+    const openAll = async () => { $("#list [data-portfolio]").click(); await settle(); };
+    const drawn = () => document.querySelectorAll(".pf-row").length;
+    await openAll();
+    const input = $("#pf-min-p");
+    const before = drawn();
+    input.value = "1";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    const kept = input.isConnected;
+    const label = $("#pf-min-p-val").textContent;
+    const after = drawn();
+    const want = payloads["/api/portfolio"].portfolio.filter(r => r.p_undervalued >= 1).length;
+    await open(a);
+    await openAll();
+    const restored = $("#pf-min-p").value;
+    return {
+      ok: kept && before === 2 && after === want && label === "1.00" && restored === "1",
+      detail: `slider kept ${kept}, rows ${before} -> ${after} (want ${want}), label ${label}, on return ${restored}`,
+    };
+  },
+
   async compareSelect() {
     await open(a);
     const sel = $("#cmp");
